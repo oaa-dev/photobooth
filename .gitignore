@@ -1,0 +1,11 @@
+.dart_tool/
+.idea/
+.metadata
+.tooling/
+.packages
+build/
+android/.gradle/
+android/local.properties
+ios/Pods/
+*.iml
+
