@@ -10,6 +10,8 @@ dependencies:
   camera: ^0.12.0+2
   flutter:
     sdk: flutter
+  google_fonts: ^6.2.1
+  qr_flutter: ^4.1.0
   shared_preferences: ^2.5.4
 
 dev_dependencies:
@@ -19,4 +21,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/landing_background.png
+    - assets/images/templates/onepiece_wanted.png
+    - assets/images/templates/filmstrip_kodak.png
+    - assets/images/templates/birthday1.png
+    - assets/images/templates/birthday2.png
+    - assets/images/templates/birthday3.png
 

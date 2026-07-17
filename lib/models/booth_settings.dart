@@ -5,7 +5,6 @@ class BoothSettings {
     this.footerText = 'Thank you for posing!',
     this.logoStyle = 'spark',
     this.adminPin = '1234',
-    this.captureCount = 10,
     this.paperWidth = 80,
     this.printSpeed = 2,
     this.brightness = 0,
@@ -15,6 +14,9 @@ class BoothSettings {
     this.showDate = true,
     this.showQrCode = true,
     this.showBorder = true,
+    this.cameraEffectsEnabled = true,
+    this.sessionTimeoutEnabled = true,
+    this.sessionTimeoutSeconds = 60,
   });
 
   final String businessName;
@@ -22,7 +24,6 @@ class BoothSettings {
   final String footerText;
   final String logoStyle;
   final String adminPin;
-  final int captureCount;
   final int paperWidth;
   final int printSpeed;
   final int brightness;
@@ -32,6 +33,9 @@ class BoothSettings {
   final bool showDate;
   final bool showQrCode;
   final bool showBorder;
+  final bool cameraEffectsEnabled;
+  final bool sessionTimeoutEnabled;
+  final int sessionTimeoutSeconds;
 
   BoothSettings copyWith({
     String? businessName,
@@ -39,7 +43,6 @@ class BoothSettings {
     String? footerText,
     String? logoStyle,
     String? adminPin,
-    int? captureCount,
     int? paperWidth,
     int? printSpeed,
     int? brightness,
@@ -49,6 +52,9 @@ class BoothSettings {
     bool? showDate,
     bool? showQrCode,
     bool? showBorder,
+    bool? cameraEffectsEnabled,
+    bool? sessionTimeoutEnabled,
+    int? sessionTimeoutSeconds,
   }) =>
       BoothSettings(
         businessName: businessName ?? this.businessName,
@@ -56,7 +62,6 @@ class BoothSettings {
         footerText: footerText ?? this.footerText,
         logoStyle: logoStyle ?? this.logoStyle,
         adminPin: adminPin ?? this.adminPin,
-        captureCount: captureCount ?? this.captureCount,
         paperWidth: paperWidth ?? this.paperWidth,
         printSpeed: printSpeed ?? this.printSpeed,
         brightness: brightness ?? this.brightness,
@@ -66,6 +71,9 @@ class BoothSettings {
         showDate: showDate ?? this.showDate,
         showQrCode: showQrCode ?? this.showQrCode,
         showBorder: showBorder ?? this.showBorder,
+        cameraEffectsEnabled: cameraEffectsEnabled ?? this.cameraEffectsEnabled,
+        sessionTimeoutEnabled: sessionTimeoutEnabled ?? this.sessionTimeoutEnabled,
+        sessionTimeoutSeconds: sessionTimeoutSeconds ?? this.sessionTimeoutSeconds,
       );
 
   Map<String, Object> toJson() => {
@@ -74,7 +82,6 @@ class BoothSettings {
         'footerText': footerText,
         'logoStyle': logoStyle,
         'adminPin': adminPin,
-        'captureCount': captureCount,
         'paperWidth': paperWidth,
         'printSpeed': printSpeed,
         'brightness': brightness,
@@ -84,6 +91,9 @@ class BoothSettings {
         'showDate': showDate,
         'showQrCode': showQrCode,
         'showBorder': showBorder,
+        'cameraEffectsEnabled': cameraEffectsEnabled,
+        'sessionTimeoutEnabled': sessionTimeoutEnabled,
+        'sessionTimeoutSeconds': sessionTimeoutSeconds,
       };
 
   factory BoothSettings.fromJson(Map<String, dynamic> json) => BoothSettings(
@@ -92,7 +102,6 @@ class BoothSettings {
         footerText: json['footerText'] as String? ?? 'Thank you for posing!',
         logoStyle: json['logoStyle'] as String? ?? 'spark',
         adminPin: json['adminPin'] as String? ?? '1234',
-        captureCount: json['captureCount'] as int? ?? 10,
         paperWidth: json['paperWidth'] as int? ?? 80,
         printSpeed: json['printSpeed'] as int? ?? 2,
         brightness: json['brightness'] as int? ?? 0,
@@ -102,5 +111,8 @@ class BoothSettings {
         showDate: json['showDate'] as bool? ?? true,
         showQrCode: json['showQrCode'] as bool? ?? true,
         showBorder: json['showBorder'] as bool? ?? true,
+        cameraEffectsEnabled: json['cameraEffectsEnabled'] as bool? ?? true,
+        sessionTimeoutEnabled: json['sessionTimeoutEnabled'] as bool? ?? true,
+        sessionTimeoutSeconds: json['sessionTimeoutSeconds'] as int? ?? 60,
       );
 }

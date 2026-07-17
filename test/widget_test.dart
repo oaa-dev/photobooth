@@ -13,8 +13,7 @@ void main() {
     await tester.pumpWidget(PhotoboothApp(settings: settings));
 
     expect(find.text('Snap & Smile'), findsOneWidget);
-    expect(find.text('START PHOTO SESSION'), findsOneWidget);
-    expect(find.text('Photos are available by QR download for 24 hours.'),
-        findsOneWidget);
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('Strike a pose,\ncreate a memory!'), findsOneWidget);
   });
 }

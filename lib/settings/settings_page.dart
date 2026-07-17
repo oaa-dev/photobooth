@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/booth_settings.dart';
+import '../shared/app_theme.dart';
 import 'settings_controller.dart';
+
+const _printSpeeds = ['Slow', 'Normal', 'Fast'];
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({required this.settings, super.key});
@@ -12,11 +15,15 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController =
+      TabController(length: 5, vsync: this);
   late final TextEditingController _businessName;
   late final TextEditingController _header;
   late final TextEditingController _footer;
   late final TextEditingController _pin;
+  int _navIndex = 3;
 
   @override
   void initState() {
@@ -30,6 +37,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    _tabController.dispose();
     _businessName.dispose();
     _header.dispose();
     _footer.dispose();
@@ -39,17 +47,99 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _update(BoothSettings next) => widget.settings.update(next);
 
+  void _comingSoon() => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('Coming soon — the owner dashboard arrives in a later milestone.')),
+      );
+
   @override
   Widget build(BuildContext context) {
     final value = widget.settings.value;
     return Scaffold(
-      appBar: AppBar(title: const Text('Owner settings')),
-      body: ListView(
+      appBar: AppBar(
+        leading: const Padding(
+          padding: EdgeInsets.all(12),
+          child: Icon(Icons.lock_rounded),
+        ),
+        title: const Text('Settings'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Settings saved.')),
+              ),
+              child: const Text('SAVE'),
+            ),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabs: const [
+            Tab(text: 'General'),
+            Tab(text: 'Camera'),
+            Tab(text: 'Printing'),
+            Tab(text: 'Service'),
+            Tab(text: 'About'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _generalTab(value),
+          _cameraTab(value),
+          _printingTab(value),
+          _serviceTab(value),
+          const _AboutTab(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _navIndex,
+        onDestinationSelected: (index) {
+          setState(() => _navIndex = index);
+          if (index != 3) _comingSoon();
+        },
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(
+              icon: Icon(Icons.photo_library_outlined), label: 'Sessions'),
+          NavigationDestination(
+              icon: Icon(Icons.print_outlined), label: 'Printers'),
+          NavigationDestination(
+              icon: Icon(Icons.settings_rounded), label: 'Settings'),
+        ],
+      ),
+    );
+  }
+
+  Widget _generalTab(BoothSettings value) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
           _Section(
             title: 'Branding',
             children: [
+              Row(
+                children: [
+                  Text('Landing logo',
+                      style: Theme.of(context).textTheme.labelSmall),
+                  const Spacer(),
+                  OutlinedButton(
+                    onPressed: () {
+                      const styles = ['spark', 'camera', 'star'];
+                      final next = styles[
+                          (styles.indexOf(value.logoStyle) + 1) %
+                              styles.length];
+                      _update(value.copyWith(logoStyle: next));
+                    },
+                    child: const Text('CHANGE'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: _businessName,
                 decoration: const InputDecoration(labelText: 'Booth name'),
@@ -59,105 +149,35 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 12),
               TextField(
                 controller: _header,
-                decoration: const InputDecoration(labelText: 'Print header'),
+                decoration: const InputDecoration(labelText: 'Header text'),
                 onChanged: (text) => _update(value.copyWith(headerText: text)),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _footer,
-                decoration: const InputDecoration(labelText: 'Print footer'),
+                decoration: const InputDecoration(labelText: 'Footer text'),
                 onChanged: (text) => _update(value.copyWith(footerText: text)),
-              ),
-              const SizedBox(height: 16),
-              Text('Landing logo',
-                  style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                      value: 'spark',
-                      icon: Icon(Icons.auto_awesome_rounded),
-                      label: Text('Spark')),
-                  ButtonSegment(
-                      value: 'camera',
-                      icon: Icon(Icons.camera_alt_rounded),
-                      label: Text('Camera')),
-                  ButtonSegment(
-                      value: 'star',
-                      icon: Icon(Icons.star_rounded),
-                      label: Text('Star')),
-                ],
-                selected: {value.logoStyle},
-                onSelectionChanged: (selection) =>
-                    _update(value.copyWith(logoStyle: selection.first)),
               ),
             ],
           ),
+        ],
+      );
+
+  Widget _cameraTab(BoothSettings value) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
           _Section(
             title: 'Guest session',
             children: [
-              ListTile(
+              SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Photos taken per session: ${value.captureCount}'),
+                title: const Text('Camera countdown & effects'),
                 subtitle: const Text(
-                    'Guests select their best photos after capture.'),
-              ),
-              Slider(
-                value: value.captureCount.toDouble(),
-                min: 4,
-                max: 20,
-                divisions: 16,
-                label: '${value.captureCount}',
-                onChanged: (count) =>
-                    _update(value.copyWith(captureCount: count.round())),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Kiosk mode'),
-                subtitle: const Text('Keep guests in the booth experience.'),
-                value: value.kioskMode,
+                    '3-second countdown, flash, and shutter sound.'),
+                value: value.cameraEffectsEnabled,
                 onChanged: (enabled) =>
-                    _update(value.copyWith(kioskMode: enabled)),
+                    _update(value.copyWith(cameraEffectsEnabled: enabled)),
               ),
-            ],
-          ),
-          _Section(
-            title: 'Print layout',
-            children: [
-              SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 58, label: Text('58 mm')),
-                  ButtonSegment(value: 80, label: Text('80 mm')),
-                ],
-                selected: {value.paperWidth},
-                onSelectionChanged: (selection) =>
-                    _update(value.copyWith(paperWidth: selection.first)),
-              ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Show date'),
-                  value: value.showDate,
-                  onChanged: (enabled) =>
-                      _update(value.copyWith(showDate: enabled))),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Show QR code'),
-                  value: value.showQrCode,
-                  onChanged: (enabled) =>
-                      _update(value.copyWith(showQrCode: enabled))),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Show image border'),
-                  value: value.showBorder,
-                  onChanged: (enabled) =>
-                      _update(value.copyWith(showBorder: enabled))),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Save final image to gallery'),
-                  value: value.saveToGallery,
-                  onChanged: (enabled) =>
-                      _update(value.copyWith(saveToGallery: enabled))),
             ],
           ),
           _Section(
@@ -185,6 +205,103 @@ class _SettingsPageState extends State<SettingsPage> {
                       _update(value.copyWith(contrast: number.round()))),
             ],
           ),
+        ],
+      );
+
+  Widget _printingTab(BoothSettings value) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _Section(
+            title: 'Print layout',
+            children: [
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 58, label: Text('58 mm')),
+                  ButtonSegment(value: 80, label: Text('80 mm')),
+                ],
+                selected: {value.paperWidth},
+                onSelectionChanged: (selection) =>
+                    _update(value.copyWith(paperWidth: selection.first)),
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<int>(
+                segments: [
+                  for (var i = 0; i < _printSpeeds.length; i++)
+                    ButtonSegment(value: i + 1, label: Text(_printSpeeds[i])),
+                ],
+                selected: {value.printSpeed},
+                onSelectionChanged: (selection) =>
+                    _update(value.copyWith(printSpeed: selection.first)),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Show date'),
+                  value: value.showDate,
+                  onChanged: (enabled) =>
+                      _update(value.copyWith(showDate: enabled))),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Show QR code'),
+                  value: value.showQrCode,
+                  onChanged: (enabled) =>
+                      _update(value.copyWith(showQrCode: enabled))),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Show image border'),
+                  value: value.showBorder,
+                  onChanged: (enabled) =>
+                      _update(value.copyWith(showBorder: enabled))),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Save final image to gallery'),
+                  value: value.saveToGallery,
+                  onChanged: (enabled) =>
+                      _update(value.copyWith(saveToGallery: enabled))),
+            ],
+          ),
+        ],
+      );
+
+  Widget _serviceTab(BoothSettings value) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _Section(
+            title: 'Kiosk & inactivity',
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Kiosk mode'),
+                subtitle: const Text('Keep guests in the booth experience.'),
+                value: value.kioskMode,
+                onChanged: (enabled) =>
+                    _update(value.copyWith(kioskMode: enabled)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Return to landing after inactivity'),
+                value: value.sessionTimeoutEnabled,
+                onChanged: (enabled) =>
+                    _update(value.copyWith(sessionTimeoutEnabled: enabled)),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                    'Inactivity timeout: ${value.sessionTimeoutSeconds}s'),
+              ),
+              Slider(
+                value: value.sessionTimeoutSeconds.toDouble(),
+                min: 15,
+                max: 180,
+                divisions: 33,
+                label: '${value.sessionTimeoutSeconds}s',
+                onChanged: value.sessionTimeoutEnabled
+                    ? (number) => _update(
+                        value.copyWith(sessionTimeoutSeconds: number.round()))
+                    : null,
+              ),
+            ],
+          ),
           _Section(
             title: 'Security',
             children: [
@@ -201,9 +318,37 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ],
-      ),
-    );
-  }
+      );
+}
+
+class _AboutTab extends StatelessWidget {
+  const _AboutTab();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _Section(
+            title: 'About this app',
+            children: [
+              Text(
+                'A tablet-first photo booth application. Guests take one or '
+                'more photos, apply a branded template, print the result, '
+                'and optionally scan a QR code to download the digital copy.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.info_outline_rounded,
+                    color: AppColors.secondaryGray),
+                title: Text('Version'),
+                trailing: Text('0.1.0'),
+              ),
+            ],
+          ),
+        ],
+      );
 }
 
 class _Section extends StatelessWidget {

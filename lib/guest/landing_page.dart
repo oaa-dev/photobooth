@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../settings/pin_gate_page.dart';
 import '../settings/settings_controller.dart';
 import '../settings/settings_page.dart';
-import 'session_setup_page.dart';
+import '../shared/app_theme.dart';
+import '../shared/route_names.dart';
+import 'choose_layout_page.dart';
 
 class LandingPage extends StatelessWidget {
   const LandingPage({required this.settings, super.key});
@@ -13,120 +16,133 @@ class LandingPage extends StatelessWidget {
   IconData get _logoIcon => switch (settings.value.logoStyle) {
         'camera' => Icons.camera_alt_rounded,
         'star' => Icons.star_rounded,
-        _ => Icons.auto_awesome_rounded,
+        _ => Icons.favorite_rounded,
       };
+
+  void _startSession(BuildContext context) => Navigator.of(context).push(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: GuestRoutes.chooseLayout),
+          builder: (_) => ChooseLayoutPage(settings: settings),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xff3b0764), Color(0xff7c3aed), Color(0xffec4899)],
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _startSession(context),
+          child: Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('assets/images/landing_background.png'),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: IconButton.filledTonal(
-                      tooltip: 'Owner settings',
-                      onPressed: () async {
-                        final unlocked = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => PinGatePage(settings: settings),
-                          ),
-                        );
-                        if (unlocked == true && context.mounted) {
-                          await Navigator.of(context).push(
+            child: SafeArea(
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: IconButton.filledTonal(
+                        tooltip: 'Owner settings',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.secondaryDark,
+                        ),
+                        onPressed: () async {
+                          final unlocked =
+                              await Navigator.of(context).push<bool>(
                             MaterialPageRoute(
-                              builder: (_) => SettingsPage(settings: settings),
+                              settings: const RouteSettings(
+                                  name: GuestRoutes.pinGate),
+                              builder: (_) => PinGatePage(settings: settings),
                             ),
                           );
-                        }
-                      },
-                      icon: const Icon(Icons.settings_rounded),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 116,
-                            height: 116,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .18),
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white30, width: 2),
-                            ),
-                            child:
-                                Icon(_logoIcon, size: 64, color: Colors.white),
-                          ),
-                          const SizedBox(height: 26),
-                          Text(
-                            settings.value.businessName,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .displaySmall
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Strike a pose. Make a memory.\nTake home your moment.',
-                            textAlign: TextAlign.center,
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 18),
-                          ),
-                          const SizedBox(height: 36),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 64,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xff5b21b6),
-                                textStyle: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                          if (unlocked == true && context.mounted) {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                settings: const RouteSettings(
+                                    name: GuestRoutes.settings),
+                                builder: (_) =>
+                                    SettingsPage(settings: settings),
                               ),
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      SessionSetupPage(settings: settings),
-                                ),
-                              ),
-                              icon: const Icon(Icons.camera_alt_rounded),
-                              label: const Text('START PHOTO SESSION'),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          const Text(
-                            'Photos are available by QR download for 24 hours.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.white60),
-                          ),
-                        ],
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.settings_outlined),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 120,
+                              height: 120,
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.heroGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(_logoIcon,
+                                  size: 56, color: Colors.white),
+                            ),
+                            const SizedBox(height: 28),
+                            Text(
+                              'Strike a pose,\ncreate a memory!',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .displaySmall
+                                  ?.copyWith(height: 1.2),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Take photos. Get prints. Scan. Download.\nKeep it forever.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(fontSize: 16),
+                            ),
+                            const SizedBox(height: 36),
+                            Icon(
+                              Icons.touch_app_rounded,
+                              size: 32,
+                              color: AppColors.primaryPurple,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tap to Start',
+                              style: GoogleFonts.pacifico(
+                                fontSize: 30,
+                                color: AppColors.primaryPurple,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: Text(
+                        settings.value.businessName,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
