@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'guest/landing_page.dart';
+import 'printing/bluetooth_printer_controller.dart';
 import 'settings/settings_controller.dart';
 import 'shared/app_theme.dart';
 import 'shared/inactivity_watcher.dart';
 
 class PhotoboothApp extends StatefulWidget {
-  const PhotoboothApp({required this.settings, super.key});
+  const PhotoboothApp(
+      {required this.settings, required this.printer, super.key});
 
   final SettingsController settings;
+  final BluetoothPrinterController printer;
 
   @override
   State<PhotoboothApp> createState() => _PhotoboothAppState();
@@ -59,7 +62,7 @@ class _PhotoboothAppState extends State<PhotoboothApp> {
             routeObserver: _routeObserver,
             child: child!,
           ),
-          home: LandingPage(settings: widget.settings),
+          home: LandingPage(settings: widget.settings, printer: widget.printer),
         ),
       );
 }

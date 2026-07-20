@@ -1,71 +1,89 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../printing/bluetooth_printer_controller.dart';
 import '../shared/app_theme.dart';
 
-/// Simulates a print job as a modal dialog on top of the copies screen.
-/// There is no real printer integration yet — that's Milestone 3.
-Future<void> showPrintingDialog(BuildContext context, {required int copies}) {
+/// Sends [imageBytes] — the *processed* print image from
+/// `BluetoothPrinterController.prepareImageForPrint` (already resized and
+/// dithered) — to the paired Bluetooth printer, [copies] times, showing
+/// live progress as a modal dialog on top of the theme/copies screen.
+Future<void> showPrintingDialog(
+  BuildContext context, {
+  required BluetoothPrinterController printer,
+  required Uint8List imageBytes,
+  required int copies,
+  required int paperWidthMm,
+  String? printerName,
+}) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => _PrintingDialog(copies: copies),
+    builder: (context) => _PrintingDialog(
+      printer: printer,
+      imageBytes: imageBytes,
+      copies: copies,
+      paperWidthMm: paperWidthMm,
+      printerName: printerName,
+    ),
   );
 }
 
 class _PrintingDialog extends StatefulWidget {
-  const _PrintingDialog({required this.copies});
+  const _PrintingDialog({
+    required this.printer,
+    required this.imageBytes,
+    required this.copies,
+    required this.paperWidthMm,
+    required this.printerName,
+  });
 
+  final BluetoothPrinterController printer;
+  final Uint8List imageBytes;
   final int copies;
+  final int paperWidthMm;
+  final String? printerName;
 
   @override
   State<_PrintingDialog> createState() => _PrintingDialogState();
 }
 
-class _PrintingDialogState extends State<_PrintingDialog>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..addStatusListener(_onStatusChanged);
-
+class _PrintingDialogState extends State<_PrintingDialog> {
   int _copiesDone = 0;
-  bool _cancelled = false;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    _controller.forward();
+    _print();
   }
 
-  void _onStatusChanged(AnimationStatus status) {
-    if (status != AnimationStatus.completed || _cancelled) {
-      return;
+  Future<void> _print() async {
+    setState(() {
+      _error = null;
+      _copiesDone = 0;
+    });
+    try {
+      await widget.printer.printImage(
+        widget.imageBytes,
+        copies: widget.copies,
+        paperWidthMm: widget.paperWidthMm,
+        onCopyPrinted: (copiesDone) {
+          if (mounted) setState(() => _copiesDone = copiesDone);
+        },
+      );
+      if (!mounted) return;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
     }
-    setState(() => _copiesDone++);
-    if (_copiesDone >= widget.copies) {
-      Future<void>.delayed(const Duration(milliseconds: 500), () {
-        if (mounted) Navigator.of(context).pop();
-      });
-      return;
-    }
-    _controller.forward(from: 0);
-  }
-
-  void _cancel() {
-    _cancelled = true;
-    _controller.stop();
-    Navigator.of(context).pop();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final done = _copiesDone >= widget.copies;
+    final done = _copiesDone >= widget.copies && _error == null;
     return Dialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
@@ -81,64 +99,84 @@ class _PrintingDialogState extends State<_PrintingDialog>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) => CircularProgressIndicator(
-                      value: done ? 1 : _controller.value,
-                      strokeWidth: 8,
-                      backgroundColor: const Color(0xffe2e8f0),
-                      valueColor:
-                          const AlwaysStoppedAnimation(AppColors.primaryPink),
+                  CircularProgressIndicator(
+                    value: _error != null ? 0 : _copiesDone / widget.copies,
+                    strokeWidth: 8,
+                    backgroundColor: const Color(0xffe2e8f0),
+                    valueColor: AlwaysStoppedAnimation(
+                      _error != null ? AppColors.error : AppColors.primaryPink,
                     ),
                   ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${done ? widget.copies : _copiesDone + 1}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
-                              ?.copyWith(fontSize: 32)),
-                      Text('/ ${widget.copies}',
-                          style: Theme.of(context).textTheme.bodyMedium),
-                    ],
-                  ),
+                  if (_error != null)
+                    const Icon(Icons.error_outline_rounded,
+                        size: 48, color: AppColors.error)
+                  else
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${done ? widget.copies : _copiesDone + 1}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .displaySmall
+                                ?.copyWith(fontSize: 32)),
+                        Text('/ ${widget.copies}',
+                            style: Theme.of(context).textTheme.bodyMedium),
+                      ],
+                    ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
             Text(
-              done ? 'Done printing!' : 'Printing...',
+              _error != null
+                  ? 'Printing failed'
+                  : done
+                      ? 'Done printing!'
+                      : 'Printing...',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
-              done
-                  ? 'Enjoy your photo strip!'
-                  : "Please don't turn off the printer",
+              _error != null
+                  ? '$_error'
+                  : done
+                      ? 'Enjoy your photo strip!'
+                      : "Please don't turn off the printer",
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.print_rounded,
-                    size: 18, color: AppColors.success),
-                const SizedBox(width: 8),
-                Text('Connected to RP80 Printer',
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(color: AppColors.success)),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (!done)
-              OutlinedButton(
-                onPressed: _cancel,
-                child: const Text('CANCEL'),
+            if (_error == null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.print_rounded,
+                      size: 18, color: AppColors.success),
+                  const SizedBox(width: 8),
+                  Text('Connected to ${widget.printerName ?? 'printer'}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelSmall
+                          ?.copyWith(color: AppColors.success)),
+                ],
               ),
+            if (_error != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('CLOSE'),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: _print,
+                    child: const Text('RETRY'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

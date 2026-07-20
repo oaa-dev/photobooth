@@ -1,5 +1,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Bluetooth thermal printer discovery/connection. Android 12+ (API 31+)
+         uses the runtime-requestable BLUETOOTH_CONNECT/BLUETOOTH_SCAN
+         permissions; older versions need the legacy pair plus location
+         (scanning implies location on pre-12 Android). -->
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Lets Printer Setup ask the OS not to kill the app (and its open
+         Bluetooth socket) in the background — see
+         BluetoothPrinterController.requestIgnoreBatteryOptimizations. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
         android:label="photobooth_app"
         android:name="${applicationName}"

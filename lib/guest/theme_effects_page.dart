@@ -1,6 +1,8 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
+import '../printing/bluetooth_printer_controller.dart';
+import '../printing/print_image_capture.dart';
 import '../settings/settings_controller.dart';
 import '../shared/app_theme.dart';
 import '../shared/route_names.dart';
@@ -13,11 +15,13 @@ import 'qr_download_page.dart';
 class ThemeEffectsPage extends StatefulWidget {
   const ThemeEffectsPage({
     required this.settings,
+    required this.printer,
     required this.photos,
     super.key,
   });
 
   final SettingsController settings;
+  final BluetoothPrinterController printer;
   final List<XFile> photos;
 
   @override
@@ -25,6 +29,10 @@ class ThemeEffectsPage extends StatefulWidget {
 }
 
 class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
+  // Match the verified Manual Print Test configuration for the RP30SG.
+  static const _rp30sgPaperWidthMm = 80;
+  static const _rp30sgDotWidth = 576;
+
   /// [defaultTheme] (the plain strip) is offered for every layout. Windowed
   /// templates (Onepiece, Filmstrip, ...) have a fixed number of photo
   /// windows, so they're only added on top when the shot count matches.
@@ -38,6 +46,8 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
   late List<PhotoTransform> _photoTransforms =
       identityTransforms(widget.photos.length);
   int _copies = 1;
+  final _previewKey = GlobalKey();
+  bool _printing = false;
 
   void _select(String value) {
     setState(() {
@@ -48,6 +58,55 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
     });
   }
 
+  Future<void> _print() async {
+    if (!widget.printer.isConnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('No printer connected. Please ask venue staff for help.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _printing = true);
+    try {
+      // Render the guest composition well above the 576-dot printer width.
+      // This captures the original camera photos and template artwork at
+      // 1,300 px wide, then downsamples once for the print head.
+      final captured = await capturePng(_previewKey, pixelRatio: 5);
+      // Match Manual Print Test exactly after capture: resize to 576 dots
+      // and Floyd-Steinberg dither with no extra contrast/grayscale pass.
+      final processed = await widget.printer.prepareImageForPrint(
+        captured,
+        paperWidthMm: _rp30sgPaperWidthMm,
+        dotWidthOverride: _rp30sgDotWidth,
+        contrastPercent: 100,
+      );
+      if (!mounted) return;
+
+      await showPrintingDialog(
+        context,
+        printer: widget.printer,
+        imageBytes: processed,
+        copies: _copies,
+        paperWidthMm: _rp30sgPaperWidthMm,
+        printerName: widget.settings.value.printerName,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not prepare the print: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  /// Shows the exact processed (resized + contrast + dithered) image that
+  /// will be sent to the printer, so what comes out on paper can be
+  /// compared against what the pipeline produced.
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Choose a theme')),
@@ -80,14 +139,17 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
                       const SizedBox(height: 24),
                       Center(
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 260),
-                          child: PrintPreviewCard(
-                            settings: widget.settings,
-                            photos: widget.photos,
-                            themeName: _theme,
-                            photoTransforms: _photoTransforms,
-                            onTransformsChanged: (next) =>
-                                setState(() => _photoTransforms = next),
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: RepaintBoundary(
+                            key: _previewKey,
+                            child: PrintPreviewCard(
+                              settings: widget.settings,
+                              photos: widget.photos,
+                              themeName: _theme,
+                              photoTransforms: _photoTransforms,
+                              onTransformsChanged: (next) =>
+                                  setState(() => _photoTransforms = next),
+                            ),
                           ),
                         ),
                       ),
@@ -140,8 +202,7 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
-                        onPressed: () =>
-                            showPrintingDialog(context, copies: _copies),
+                        onPressed: _printing ? null : _print,
                         icon: const Icon(Icons.print_rounded),
                         label: Text(
                             'PRINT $_copies ${_copies == 1 ? 'COPY' : 'COPIES'}'),
@@ -168,10 +229,14 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: () => Navigator.of(context)
-                          .popUntil((route) => route.isFirst),
-                      child: const Text('FINISH'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context)
+                            .popUntil((route) => route.isFirst),
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text('FINISH'),
+                      ),
                     ),
                   ],
                 ),

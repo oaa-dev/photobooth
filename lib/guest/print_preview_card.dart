@@ -50,8 +50,8 @@ const birthday1Theme = 'Birthday1';
 /// photo window, measured from the 1024x1536 source image.
 const birthday2Theme = 'Birthday2';
 
-/// A four-shot-only template: a minimalist "Happy Birthday!" card with a 2x2
-/// photo grid, measured from the 1024x1536 source image.
+/// A four-shot-only template: a minimalist "Happy Birthday!" card with four
+/// equal square photo windows in a 2x2 grid, measured from 1024x1536 artwork.
 const birthday3Theme = 'Birthday3';
 
 const windowedTemplates = {
@@ -96,10 +96,10 @@ const windowedTemplates = {
     asset: 'assets/images/templates/birthday3.png',
     aspectRatio: 1024 / 1536,
     photoRects: [
-      Rect.fromLTRB(0.1318, 0.0469, 0.5107, 0.4082),
-      Rect.fromLTRB(0.5283, 0.0469, 0.9141, 0.4082),
-      Rect.fromLTRB(0.1318, 0.4199, 0.5107, 0.7786),
-      Rect.fromLTRB(0.5283, 0.4199, 0.9141, 0.7786),
+      Rect.fromLTRB(0.1318, 0.1875, 0.5127, 0.4401),
+      Rect.fromLTRB(0.5352, 0.1875, 0.9141, 0.4401),
+      Rect.fromLTRB(0.1318, 0.4564, 0.5127, 0.7077),
+      Rect.fromLTRB(0.5352, 0.4564, 0.9141, 0.7077),
     ],
     accent: Color(0xfff43f5e),
   ),
@@ -268,7 +268,11 @@ class _WindowedPhotoTemplate extends StatelessWidget {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(template.asset, fit: BoxFit.cover),
+                    Image.asset(
+                      template.asset,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                    ),
                     for (var index = 0; index < photos.length; index++)
                       Positioned(
                         left: template.photoRects[index].left * width,
@@ -331,12 +335,19 @@ class _TransformablePhotoState extends State<_TransformablePhoto> {
                 ..translateByDouble(
                     transform.offset.dx, transform.offset.dy, 0, 1)
                 ..scaleByDouble(
-                    transform.scale, transform.scale, transform.scale, 1),
+                    transform.scale, transform.scale, transform.scale, 1)
+                // Mirror horizontally so the guest's photo matches the
+                // mirror-like selfie view they saw during capture, instead
+                // of the camera sensor's true (backwards-looking) output.
+                // Applied last so it acts on the source content before
+                // pan/zoom, leaving drag/pinch feeling unaffected.
+                ..scaleByDouble(-1, 1, 1, 1),
               child: Image.file(
                 File(widget.path),
                 width: size.width,
                 height: size.height,
                 fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
               ),
             );
 

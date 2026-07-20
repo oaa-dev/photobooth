@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../printing/bluetooth_printer_controller.dart';
 import '../settings/pin_gate_page.dart';
 import '../settings/settings_controller.dart';
 import '../settings/settings_page.dart';
@@ -9,9 +10,10 @@ import '../shared/route_names.dart';
 import 'choose_layout_page.dart';
 
 class LandingPage extends StatelessWidget {
-  const LandingPage({required this.settings, super.key});
+  const LandingPage({required this.settings, required this.printer, super.key});
 
   final SettingsController settings;
+  final BluetoothPrinterController printer;
 
   IconData get _logoIcon => switch (settings.value.logoStyle) {
         'camera' => Icons.camera_alt_rounded,
@@ -22,7 +24,8 @@ class LandingPage extends StatelessWidget {
   void _startSession(BuildContext context) => Navigator.of(context).push(
         MaterialPageRoute(
           settings: const RouteSettings(name: GuestRoutes.chooseLayout),
-          builder: (_) => ChooseLayoutPage(settings: settings),
+          builder: (_) =>
+              ChooseLayoutPage(settings: settings, printer: printer),
         ),
       );
 
@@ -66,8 +69,8 @@ class LandingPage extends StatelessWidget {
                               MaterialPageRoute(
                                 settings: const RouteSettings(
                                     name: GuestRoutes.settings),
-                                builder: (_) =>
-                                    SettingsPage(settings: settings),
+                                builder: (_) => SettingsPage(
+                                    settings: settings, printer: printer),
                               ),
                             );
                           }

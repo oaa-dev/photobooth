@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../printing/bluetooth_printer_controller.dart';
 import '../settings/settings_controller.dart';
 import '../shared/app_theme.dart';
 import '../shared/route_names.dart';
@@ -10,11 +11,13 @@ import 'theme_effects_page.dart';
 class CameraCapturePage extends StatefulWidget {
   const CameraCapturePage({
     required this.settings,
+    required this.printer,
     required this.layoutShots,
     super.key,
   });
 
   final SettingsController settings;
+  final BluetoothPrinterController printer;
   final int layoutShots;
 
   @override
@@ -123,6 +126,7 @@ class _CameraCapturePageState extends State<CameraCapturePage> {
         settings: const RouteSettings(name: GuestRoutes.themeEffects),
         builder: (_) => ThemeEffectsPage(
           settings: widget.settings,
+          printer: widget.printer,
           photos: _captures,
         ),
       ),

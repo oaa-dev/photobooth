@@ -17,6 +17,9 @@ class BoothSettings {
     this.cameraEffectsEnabled = true,
     this.sessionTimeoutEnabled = true,
     this.sessionTimeoutSeconds = 60,
+    this.printerAddress,
+    this.printerName,
+    this.printerDotWidth,
   });
 
   final String businessName;
@@ -37,6 +40,19 @@ class BoothSettings {
   final bool sessionTimeoutEnabled;
   final int sessionTimeoutSeconds;
 
+  /// The paired thermal printer's MAC address, or null if none is paired
+  /// yet. Set by `PrinterSetupPage`.
+  final String? printerAddress;
+  final String? printerName;
+
+  /// The printer's *actual* dot width in pixels, if it doesn't match the
+  /// standard 384 (58mm) / 576 (80mm) assumption — printing a raster image
+  /// at the wrong declared width causes a diagonal shear (each row starts
+  /// progressively more offset than the last) rather than a clean image.
+  /// Null uses the standard width for `paperWidth`. Set by the alignment
+  /// test pattern in `PrinterSetupPage`.
+  final int? printerDotWidth;
+
   BoothSettings copyWith({
     String? businessName,
     String? headerText,
@@ -55,6 +71,19 @@ class BoothSettings {
     bool? cameraEffectsEnabled,
     bool? sessionTimeoutEnabled,
     int? sessionTimeoutSeconds,
+    String? printerAddress,
+    String? printerName,
+    int? printerDotWidth,
+
+    /// Explicitly forgets the paired printer. Needed because `printerAddress`/
+    /// `printerName` are themselves nullable, so passing `null` for those
+    /// params already means "leave unchanged" — this is the only way to
+    /// clear them.
+    bool clearPrinter = false,
+
+    /// Explicitly resets `printerDotWidth` back to the standard width for
+    /// `paperWidth`, for the same reason as `clearPrinter` above.
+    bool clearPrinterDotWidth = false,
   }) =>
       BoothSettings(
         businessName: businessName ?? this.businessName,
@@ -72,8 +101,16 @@ class BoothSettings {
         showQrCode: showQrCode ?? this.showQrCode,
         showBorder: showBorder ?? this.showBorder,
         cameraEffectsEnabled: cameraEffectsEnabled ?? this.cameraEffectsEnabled,
-        sessionTimeoutEnabled: sessionTimeoutEnabled ?? this.sessionTimeoutEnabled,
-        sessionTimeoutSeconds: sessionTimeoutSeconds ?? this.sessionTimeoutSeconds,
+        sessionTimeoutEnabled:
+            sessionTimeoutEnabled ?? this.sessionTimeoutEnabled,
+        sessionTimeoutSeconds:
+            sessionTimeoutSeconds ?? this.sessionTimeoutSeconds,
+        printerAddress:
+            clearPrinter ? null : (printerAddress ?? this.printerAddress),
+        printerName: clearPrinter ? null : (printerName ?? this.printerName),
+        printerDotWidth: clearPrinterDotWidth
+            ? null
+            : (printerDotWidth ?? this.printerDotWidth),
       );
 
   Map<String, Object> toJson() => {
@@ -94,6 +131,9 @@ class BoothSettings {
         'cameraEffectsEnabled': cameraEffectsEnabled,
         'sessionTimeoutEnabled': sessionTimeoutEnabled,
         'sessionTimeoutSeconds': sessionTimeoutSeconds,
+        if (printerAddress != null) 'printerAddress': printerAddress!,
+        if (printerName != null) 'printerName': printerName!,
+        if (printerDotWidth != null) 'printerDotWidth': printerDotWidth!,
       };
 
   factory BoothSettings.fromJson(Map<String, dynamic> json) => BoothSettings(
@@ -114,5 +154,8 @@ class BoothSettings {
         cameraEffectsEnabled: json['cameraEffectsEnabled'] as bool? ?? true,
         sessionTimeoutEnabled: json['sessionTimeoutEnabled'] as bool? ?? true,
         sessionTimeoutSeconds: json['sessionTimeoutSeconds'] as int? ?? 60,
+        printerAddress: json['printerAddress'] as String?,
+        printerName: json['printerName'] as String?,
+        printerDotWidth: json['printerDotWidth'] as int?,
       );
 }

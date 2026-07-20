@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:camera/camera.dart';
@@ -31,12 +30,7 @@ class QrDownloadPage extends StatefulWidget {
 }
 
 class _QrDownloadPageState extends State<QrDownloadPage> {
-  static const _expiry = Duration(hours: 24);
-
   late final String _token = _randomToken();
-  late final DateTime _expiresAt = DateTime.now().add(_expiry);
-  late Duration _remaining = _expiry;
-  Timer? _timer;
 
   String _randomToken() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -45,102 +39,82 @@ class _QrDownloadPageState extends State<QrDownloadPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final remaining = _expiresAt.difference(DateTime.now());
-      setState(
-          () => _remaining = remaining.isNegative ? Duration.zero : remaining);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  String get _countdownLabel {
-    final hours = _remaining.inHours;
-    final minutes = _remaining.inMinutes % 60;
-    final seconds = _remaining.inSeconds % 60;
-    return '${hours}h ${minutes.toString().padLeft(2, '0')}m '
-        '${seconds.toString().padLeft(2, '0')}s';
-  }
-
-  @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Your photo is ready')),
         body: SafeArea(
           child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Your photo is ready!',
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Thanks for visiting our booth.\nScan or download your photo.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 20),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 180),
-                      child: PrintPreviewCard(
-                        settings: widget.settings,
-                        photos: widget.photos,
-                        themeName: widget.themeName,
-                        photoTransforms: widget.photoTransforms,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Colors.black12,
-                              blurRadius: 12,
-                              offset: Offset(0, 4)),
-                        ],
-                      ),
-                      child: QrImageView(
-                        data: 'https://yourbooth.example/d/$_token',
-                        size: 96,
-                        gapless: true,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'This link will expire in $_countdownLabel',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelSmall
-                          ?.copyWith(color: AppColors.secondaryGray),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () =>
-                            ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'QR downloads will be enabled once the private cloud service is connected.'),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Card(
+                  elevation: 0,
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 36),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Your photo is ready!',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Thanks for visiting our booth. Scan the code below '
+                          'to download your photo.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 28),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: Colors.black12),
+                            boxShadow: const [
+                              BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 16,
+                                  offset: Offset(0, 6)),
+                            ],
+                          ),
+                          child: QrImageView(
+                            data: 'https://yourbooth.example/d/$_token',
+                            size: 180,
+                            gapless: true,
                           ),
                         ),
-                        icon: const Icon(Icons.download_rounded),
-                        label: const Text('DOWNLOAD PHOTO'),
-                      ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Available for the next 24 hours.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelSmall
+                              ?.copyWith(color: AppColors.secondaryGray),
+                        ),
+                        const SizedBox(height: 32),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: PrintPreviewCard(
+                            settings: widget.settings,
+                            photos: widget.photos,
+                            themeName: widget.themeName,
+                            photoTransforms: widget.photoTransforms,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

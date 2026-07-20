@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../printing/bluetooth_printer_controller.dart';
 import '../settings/settings_controller.dart';
 import '../shared/app_theme.dart';
 import '../shared/layout_options.dart';
@@ -7,9 +8,11 @@ import '../shared/route_names.dart';
 import 'camera_capture_page.dart';
 
 class ChooseLayoutPage extends StatefulWidget {
-  const ChooseLayoutPage({required this.settings, super.key});
+  const ChooseLayoutPage(
+      {required this.settings, required this.printer, super.key});
 
   final SettingsController settings;
+  final BluetoothPrinterController printer;
 
   @override
   State<ChooseLayoutPage> createState() => _ChooseLayoutPageState();
@@ -66,6 +69,7 @@ class _ChooseLayoutPageState extends State<ChooseLayoutPage> {
                             name: GuestRoutes.cameraCapture),
                         builder: (_) => CameraCapturePage(
                           settings: widget.settings,
+                          printer: widget.printer,
                           layoutShots: _selected.shots,
                         ),
                       ),
@@ -183,7 +187,15 @@ class _LayoutSlots extends StatelessWidget {
 
     switch (shots) {
       case 1:
-        return slot();
+        return Padding(
+          padding: const EdgeInsets.all(2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+        );
       case 3:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
