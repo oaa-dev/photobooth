@@ -55,7 +55,7 @@ class _PhotoboothAppState extends State<PhotoboothApp> {
           navigatorObservers: [_routeObserver],
           title: widget.settings.value.businessName,
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(),
+          theme: buildAppTheme(fontFamily: widget.settings.value.fontFamily),
           builder: (context, child) => InactivityWatcher(
             settings: widget.settings,
             navigatorKey: _navigatorKey,

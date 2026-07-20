@@ -8,12 +8,14 @@ environment:
 
 dependencies:
   camera: ^0.12.0+2
+  crop_your_image: ^2.0.0
   esc_pos_utils_plus: ^2.0.4
   file_picker: 10.3.3
   flutter:
     sdk: flutter
   google_fonts: ^6.2.1
   image: ^4.9.1
+  path_provider: ^2.1.5
   permission_handler: ^12.0.3
   print_bluetooth_thermal: ^1.2.2
   qr_flutter: ^4.1.0
@@ -35,4 +37,70 @@ flutter:
     - assets/images/templates/birthday2.png
     - assets/images/templates/birthday3.png
     - assets/images/print_test.png
+
+  # Curated app-font choices, bundled offline so switching fonts works with
+  # no internet dependency (the runtime google_fonts fetch path silently
+  # falls back to the system font when the kiosk device has no network —
+  # see kAvailableFontFamilies in lib/models/booth_settings.dart).
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins/Poppins-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter/Inter-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Inter/Inter-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Inter/Inter-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Inter/Inter-Variable.ttf
+          weight: 700
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito/Nunito-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Nunito/Nunito-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Nunito/Nunito-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Nunito/Nunito-Variable.ttf
+          weight: 700
+    - family: Quicksand
+      fonts:
+        - asset: assets/fonts/Quicksand/Quicksand-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Quicksand/Quicksand-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Quicksand/Quicksand-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Quicksand/Quicksand-Variable.ttf
+          weight: 700
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat/Montserrat-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Montserrat/Montserrat-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Montserrat/Montserrat-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Montserrat/Montserrat-Variable.ttf
+          weight: 700
+    - family: Playfair Display
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/PlayfairDisplay/PlayfairDisplay-Variable.ttf
+          weight: 700
 

@@ -1,9 +1,40 @@
+import 'package:flutter/material.dart';
+
+/// Google Fonts family names the owner can pick for the whole app's type
+/// scale, curated for a kiosk/event look. Keep in sync with the dropdown in
+/// `HomePage` and `buildAppTheme`'s fallback.
+const kAvailableFontFamilies = [
+  'Poppins',
+  'Inter',
+  'Nunito',
+  'Quicksand',
+  'Montserrat',
+  'Playfair Display',
+];
+
+/// Preset `logoStyle` values offered as quick "suggested logo" picks on
+/// `HomePage`, for owners who don't want to upload a custom hero image.
+const kSuggestedLogoStyles = ['spark', 'camera', 'star', 'gift', 'photo'];
+
+/// Maps a `logoStyle` preset to the icon shown in the landing page's default
+/// hero circle. Shared by `LandingPage` and `HomePage`'s suggested-logo
+/// picker so the two stay in sync.
+IconData logoStyleIcon(String style) => switch (style) {
+      'camera' => Icons.camera_alt_rounded,
+      'star' => Icons.star_rounded,
+      'gift' => Icons.celebration_rounded,
+      'photo' => Icons.photo_camera_rounded,
+      _ => Icons.favorite_rounded,
+    };
+
 class BoothSettings {
   const BoothSettings({
     this.businessName = 'Snap & Smile',
-    this.headerText = 'MAKE A MEMORY',
-    this.footerText = 'Thank you for posing!',
     this.logoStyle = 'spark',
+    this.fontFamily = 'Poppins',
+    this.landingHeadline = '',
+    this.landingSubtext = '',
+    this.printHeaderText = '',
     this.adminPin = '1234',
     this.paperWidth = 80,
     this.printSpeed = 2,
@@ -20,12 +51,26 @@ class BoothSettings {
     this.printerAddress,
     this.printerName,
     this.printerDotWidth,
+    this.landingBackgroundPath,
+    this.heroImagePath,
+    this.printHeaderImagePath,
   });
 
   final String businessName;
-  final String headerText;
-  final String footerText;
   final String logoStyle;
+  final String fontFamily;
+
+  /// Custom landing-page headline/subtext, or empty to use the built-in
+  /// defaults ("Strike a pose, create a memory!" / the description under
+  /// it). Only shown when [heroImagePath] is null — a custom hero image
+  /// replaces this text entirely.
+  final String landingHeadline;
+  final String landingSubtext;
+
+  /// Fallback header text shown centered, auto-sized to fit, at the top of
+  /// the "Default" print template when [printHeaderImagePath] is null.
+  final String printHeaderText;
+
   final String adminPin;
   final int paperWidth;
   final int printSpeed;
@@ -53,11 +98,30 @@ class BoothSettings {
   /// test pattern in `PrinterSetupPage`.
   final int? printerDotWidth;
 
+  /// Persistent-storage path to a custom landing-page background image, or
+  /// null to use the bundled `assets/images/landing_background.png`. Set by
+  /// `HomePage`'s image picker.
+  final String? landingBackgroundPath;
+
+  /// Persistent-storage path to a custom hero image that replaces the
+  /// landing page's entire icon/headline/subtext block, or null to use that
+  /// default block. Set by `HomePage`'s image picker.
+  final String? heroImagePath;
+
+  /// Persistent-storage path to a custom header image shown at the top of
+  /// the "Default" print template (the plain header/photos/footer/date/QR
+  /// strip used for every layout — solo, trio, classic 4, and six strip —
+  /// whenever no windowed template artwork matches the shot count), or null
+  /// to show no header. Set by `HomePage`'s image picker.
+  final String? printHeaderImagePath;
+
   BoothSettings copyWith({
     String? businessName,
-    String? headerText,
-    String? footerText,
     String? logoStyle,
+    String? fontFamily,
+    String? landingHeadline,
+    String? landingSubtext,
+    String? printHeaderText,
     String? adminPin,
     int? paperWidth,
     int? printSpeed,
@@ -74,6 +138,9 @@ class BoothSettings {
     String? printerAddress,
     String? printerName,
     int? printerDotWidth,
+    String? landingBackgroundPath,
+    String? heroImagePath,
+    String? printHeaderImagePath,
 
     /// Explicitly forgets the paired printer. Needed because `printerAddress`/
     /// `printerName` are themselves nullable, so passing `null` for those
@@ -84,12 +151,26 @@ class BoothSettings {
     /// Explicitly resets `printerDotWidth` back to the standard width for
     /// `paperWidth`, for the same reason as `clearPrinter` above.
     bool clearPrinterDotWidth = false,
+
+    /// Explicitly resets the landing background to the bundled default, for
+    /// the same reason as `clearPrinter` above.
+    bool clearLandingBackground = false,
+
+    /// Explicitly resets the hero block to the default icon/headline/subtext,
+    /// for the same reason as `clearPrinter` above.
+    bool clearHeroImage = false,
+
+    /// Explicitly removes the print header image, for the same reason as
+    /// `clearPrinter` above.
+    bool clearPrintHeaderImage = false,
   }) =>
       BoothSettings(
         businessName: businessName ?? this.businessName,
-        headerText: headerText ?? this.headerText,
-        footerText: footerText ?? this.footerText,
         logoStyle: logoStyle ?? this.logoStyle,
+        fontFamily: fontFamily ?? this.fontFamily,
+        landingHeadline: landingHeadline ?? this.landingHeadline,
+        landingSubtext: landingSubtext ?? this.landingSubtext,
+        printHeaderText: printHeaderText ?? this.printHeaderText,
         adminPin: adminPin ?? this.adminPin,
         paperWidth: paperWidth ?? this.paperWidth,
         printSpeed: printSpeed ?? this.printSpeed,
@@ -111,13 +192,23 @@ class BoothSettings {
         printerDotWidth: clearPrinterDotWidth
             ? null
             : (printerDotWidth ?? this.printerDotWidth),
+        landingBackgroundPath: clearLandingBackground
+            ? null
+            : (landingBackgroundPath ?? this.landingBackgroundPath),
+        heroImagePath:
+            clearHeroImage ? null : (heroImagePath ?? this.heroImagePath),
+        printHeaderImagePath: clearPrintHeaderImage
+            ? null
+            : (printHeaderImagePath ?? this.printHeaderImagePath),
       );
 
   Map<String, Object> toJson() => {
         'businessName': businessName,
-        'headerText': headerText,
-        'footerText': footerText,
         'logoStyle': logoStyle,
+        'fontFamily': fontFamily,
+        'landingHeadline': landingHeadline,
+        'landingSubtext': landingSubtext,
+        'printHeaderText': printHeaderText,
         'adminPin': adminPin,
         'paperWidth': paperWidth,
         'printSpeed': printSpeed,
@@ -134,13 +225,20 @@ class BoothSettings {
         if (printerAddress != null) 'printerAddress': printerAddress!,
         if (printerName != null) 'printerName': printerName!,
         if (printerDotWidth != null) 'printerDotWidth': printerDotWidth!,
+        if (landingBackgroundPath != null)
+          'landingBackgroundPath': landingBackgroundPath!,
+        if (heroImagePath != null) 'heroImagePath': heroImagePath!,
+        if (printHeaderImagePath != null)
+          'printHeaderImagePath': printHeaderImagePath!,
       };
 
   factory BoothSettings.fromJson(Map<String, dynamic> json) => BoothSettings(
         businessName: json['businessName'] as String? ?? 'Snap & Smile',
-        headerText: json['headerText'] as String? ?? 'MAKE A MEMORY',
-        footerText: json['footerText'] as String? ?? 'Thank you for posing!',
         logoStyle: json['logoStyle'] as String? ?? 'spark',
+        fontFamily: json['fontFamily'] as String? ?? 'Poppins',
+        landingHeadline: json['landingHeadline'] as String? ?? '',
+        landingSubtext: json['landingSubtext'] as String? ?? '',
+        printHeaderText: json['printHeaderText'] as String? ?? '',
         adminPin: json['adminPin'] as String? ?? '1234',
         paperWidth: json['paperWidth'] as int? ?? 80,
         printSpeed: json['printSpeed'] as int? ?? 2,
@@ -157,5 +255,8 @@ class BoothSettings {
         printerAddress: json['printerAddress'] as String?,
         printerName: json['printerName'] as String?,
         printerDotWidth: json['printerDotWidth'] as int?,
+        landingBackgroundPath: json['landingBackgroundPath'] as String?,
+        heroImagePath: json['heroImagePath'] as String?,
+        printHeaderImagePath: json['printHeaderImagePath'] as String?,
       );
 }

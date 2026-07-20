@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../models/booth_settings.dart';
 import '../printing/bluetooth_printer_controller.dart';
 import '../settings/pin_gate_page.dart';
 import '../settings/settings_controller.dart';
@@ -14,12 +17,6 @@ class LandingPage extends StatelessWidget {
 
   final SettingsController settings;
   final BluetoothPrinterController printer;
-
-  IconData get _logoIcon => switch (settings.value.logoStyle) {
-        'camera' => Icons.camera_alt_rounded,
-        'star' => Icons.star_rounded,
-        _ => Icons.favorite_rounded,
-      };
 
   void _startSession(BuildContext context) => Navigator.of(context).push(
         MaterialPageRoute(
@@ -35,9 +32,13 @@ class LandingPage extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => _startSession(context),
           child: Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               image: DecorationImage(
-                image: AssetImage('assets/images/landing_background.png'),
+                image: settings.value.landingBackgroundPath == null
+                    ? const AssetImage(
+                        'assets/images/landing_background.png')
+                    : FileImage(File(settings.value.landingBackgroundPath!))
+                        as ImageProvider,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               ),
@@ -87,35 +88,56 @@ class LandingPage extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 120,
-                              height: 120,
-                              decoration: const BoxDecoration(
-                                gradient: AppColors.heroGradient,
-                                shape: BoxShape.circle,
+                            if (settings.value.heroImagePath == null) ...[
+                              Container(
+                                width: 160,
+                                height: 160,
+                                decoration: const BoxDecoration(
+                                  gradient: AppColors.heroGradient,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                    logoStyleIcon(settings.value.logoStyle),
+                                    size: 74, color: Colors.white),
                               ),
-                              child: Icon(_logoIcon,
-                                  size: 56, color: Colors.white),
-                            ),
-                            const SizedBox(height: 28),
-                            Text(
-                              'Strike a pose,\ncreate a memory!',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .displaySmall
-                                  ?.copyWith(height: 1.2),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Take photos. Get prints. Scan. Download.\nKeep it forever.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(fontSize: 16),
-                            ),
-                            const SizedBox(height: 36),
+                              const SizedBox(height: 28),
+                              Text(
+                                settings.value.landingHeadline.isEmpty
+                                    ? 'Strike a pose,\ncreate a memory!'
+                                    : settings.value.landingHeadline,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .displaySmall
+                                    ?.copyWith(height: 1.2),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                settings.value.landingSubtext.isEmpty
+                                    ? 'Take photos. Get prints. Scan. Download.\nKeep it forever.'
+                                    : settings.value.landingSubtext,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(fontSize: 16),
+                              ),
+                            ] else
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 260),
+                                child: ClipRRect(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.card),
+                                  child: AspectRatio(
+                                    aspectRatio: 3 / 4,
+                                    child: Image.file(
+                                      File(settings.value.heroImagePath!),
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 56),
                             Icon(
                               Icons.touch_app_rounded,
                               size: 32,

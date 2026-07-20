@@ -13,7 +13,6 @@ class WindowedTemplate {
     required this.asset,
     required this.aspectRatio,
     required this.photoRects,
-    required this.accent,
   });
 
   /// Only offered as a theme choice when the capture count matches exactly.
@@ -24,10 +23,9 @@ class WindowedTemplate {
   /// One rect per photo window, in capture order, as fractions of the
   /// artwork's width/height.
   final List<Rect> photoRects;
-  final Color accent;
 }
 
-/// The plain header/photos/footer/date/QR strip with no template artwork.
+/// The plain header-image/photos/date/QR strip with no template artwork.
 /// Always offered as a theme choice, for every layout, regardless of shot
 /// count — it's the [PrintPreviewCard] fallback path used whenever
 /// `windowedTemplates[themeName]` doesn't match.
@@ -60,7 +58,6 @@ const windowedTemplates = {
     asset: 'assets/images/templates/onepiece_wanted.png',
     aspectRatio: 1086 / 1448,
     photoRects: [Rect.fromLTRB(0.2247, 0.2341, 0.7680, 0.6285)],
-    accent: Color(0xff6b4226),
   ),
   filmstripTheme: WindowedTemplate(
     shotCount: 3,
@@ -71,7 +68,6 @@ const windowedTemplates = {
       Rect.fromLTRB(0.2368, 0.3519, 0.7668, 0.6225),
       Rect.fromLTRB(0.2368, 0.6454, 0.7668, 0.9133),
     ],
-    accent: Color(0xffc9a227),
   ),
   birthday1Theme: WindowedTemplate(
     shotCount: 3,
@@ -82,14 +78,12 @@ const windowedTemplates = {
       Rect.fromLTRB(0.1442, 0.3020, 0.9093, 0.5646),
       Rect.fromLTRB(0.1442, 0.5744, 0.9093, 0.8299),
     ],
-    accent: Color(0xfff43f5e),
   ),
   birthday2Theme: WindowedTemplate(
     shotCount: 1,
     asset: 'assets/images/templates/birthday2.png',
     aspectRatio: 1024 / 1536,
     photoRects: [Rect.fromLTRB(0.1240, 0.0443, 0.9277, 0.7630)],
-    accent: Color(0xfff43f5e),
   ),
   birthday3Theme: WindowedTemplate(
     shotCount: 4,
@@ -101,12 +95,8 @@ const windowedTemplates = {
       Rect.fromLTRB(0.1318, 0.4564, 0.5127, 0.7077),
       Rect.fromLTRB(0.5352, 0.4564, 0.9141, 0.7077),
     ],
-    accent: Color(0xfff43f5e),
   ),
 };
-
-Color themeAccent(String theme) =>
-    windowedTemplates[theme]?.accent ?? Colors.black87;
 
 /// A guest-adjustable pan/zoom layered on top of a photo's default
 /// `BoxFit.cover` framing within its slot.
@@ -173,7 +163,6 @@ class PrintPreviewCard extends StatelessWidget {
     }
 
     final value = settings.value;
-    final accent = themeAccent(themeName);
     return AspectRatio(
       aspectRatio: .57,
       child: DecoratedBox(
@@ -188,10 +177,30 @@ class PrintPreviewCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
-              Text(value.headerText,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: accent, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
+              if (value.printHeaderImagePath != null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: Image.file(File(value.printHeaderImagePath!),
+                      fit: BoxFit.fitWidth),
+                ),
+                const SizedBox(height: 8),
+              ] else if (value.printHeaderText.isNotEmpty) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      value.printHeaderText,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontSize: 32, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               ...List.generate(
                 photos.length,
                 (index) => Expanded(
@@ -207,9 +216,6 @@ class PrintPreviewCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(value.footerText,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10)),
               if (value.showDate)
                 Text(DateTime.now().toLocal().toString().substring(0, 10),
                     style: const TextStyle(fontSize: 8)),

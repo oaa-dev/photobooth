@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Colors and type scale lifted from the "Photobooth App — Tablet Design"
 /// reference. Keep every screen sourcing color/spacing from here instead of
@@ -38,7 +37,20 @@ class AppRadius {
   static const pill = 100.0;
 }
 
-ThemeData buildAppTheme() {
+/// Builds the app's [ThemeData] for [fontFamily], one of the curated,
+/// offline-bundled families declared in `pubspec.yaml`'s `fonts:` block
+/// (see `kAvailableFontFamilies`) — deliberately not `google_fonts`'
+/// runtime-fetch API, since this kiosk app can't rely on the device always
+/// having internet.
+ThemeData buildAppTheme({String fontFamily = 'Poppins'}) {
+  TextStyle font({double? fontSize, FontWeight? fontWeight, Color? color}) =>
+      TextStyle(
+        fontFamily: fontFamily,
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+      );
+
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(
@@ -51,31 +63,31 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: AppColors.backgroundLight,
   );
 
-  final textTheme = GoogleFonts.poppinsTextTheme(base.textTheme).copyWith(
-    displaySmall: GoogleFonts.poppins(
+  final textTheme = base.textTheme.apply(fontFamily: fontFamily).copyWith(
+    displaySmall: font(
       fontSize: 32,
       fontWeight: FontWeight.w700,
       color: AppColors.secondaryDark,
     ),
-    headlineSmall: GoogleFonts.poppins(
+    headlineSmall: font(
       fontSize: 24,
       fontWeight: FontWeight.w600,
       color: AppColors.secondaryDark,
     ),
-    titleLarge: GoogleFonts.poppins(
+    titleLarge: font(
       fontSize: 18,
       fontWeight: FontWeight.w500,
       color: AppColors.secondaryDark,
     ),
-    bodyLarge: GoogleFonts.poppins(
+    bodyLarge: font(
       fontSize: 14,
       color: AppColors.secondaryDark,
     ),
-    bodyMedium: GoogleFonts.poppins(
+    bodyMedium: font(
       fontSize: 14,
       color: AppColors.secondaryGray,
     ),
-    labelSmall: GoogleFonts.poppins(
+    labelSmall: font(
       fontSize: 12,
       fontWeight: FontWeight.w500,
       color: AppColors.secondaryGray,
@@ -112,10 +124,7 @@ ThemeData buildAppTheme() {
         backgroundColor: AppColors.secondaryDark,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(56),
-        textStyle: GoogleFonts.poppins(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
+        textStyle: font(fontSize: 16, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
@@ -126,10 +135,7 @@ ThemeData buildAppTheme() {
         foregroundColor: AppColors.secondaryDark,
         side: const BorderSide(color: Color(0xffe2e8f0)),
         minimumSize: const Size.fromHeight(56),
-        textStyle: GoogleFonts.poppins(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
+        textStyle: font(fontSize: 16, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
@@ -138,7 +144,7 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.secondaryGray,
-        textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+        textStyle: font(fontWeight: FontWeight.w600),
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
