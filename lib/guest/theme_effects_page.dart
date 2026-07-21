@@ -76,12 +76,16 @@ class _ThemeEffectsPageState extends State<ThemeEffectsPage> {
       // 1,300 px wide, then downsamples once for the print head.
       final captured = await capturePng(_previewKey, pixelRatio: 5);
       // Match Manual Print Test exactly after capture: resize to 576 dots
-      // and Floyd-Steinberg dither with no extra contrast/grayscale pass.
+      // and Floyd-Steinberg dither. +20 is a baseline lightening (prints
+      // were coming out darker than expected at the neutral 100%); the
+      // owner's Print brightness setting (Settings → Print layout) adjusts
+      // further from that baseline, not from neutral.
       final processed = await widget.printer.prepareImageForPrint(
         captured,
         paperWidthMm: _rp30sgPaperWidthMm,
         dotWidthOverride: _rp30sgDotWidth,
         contrastPercent: 100,
+        brightnessPercent: 120 + widget.settings.value.brightness,
       );
       if (!mounted) return;
 

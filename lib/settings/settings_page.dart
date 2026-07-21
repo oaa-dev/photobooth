@@ -110,6 +110,26 @@ class _SettingsPageState extends State<SettingsPage> {
                   onSelectionChanged: (selection) =>
                       _update(value.copyWith(paperWidth: selection.first)),
                 ),
+                const SizedBox(height: 16),
+                Text('Print brightness: ${value.brightness}',
+                    style: Theme.of(context).textTheme.labelSmall),
+                Text(
+                  'Lightens or darkens every print — turn this up if prints '
+                  'are coming out too dark.',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: AppColors.secondaryGray),
+                ),
+                Slider(
+                  value: value.brightness.toDouble(),
+                  min: -50,
+                  max: 50,
+                  divisions: 20,
+                  label: '${value.brightness}',
+                  onChanged: (number) =>
+                      _update(value.copyWith(brightness: number.round())),
+                ),
               ],
             ),
             _Section(

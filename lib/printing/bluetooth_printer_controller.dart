@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:thermal_printer_flutter/thermal_printer_flutter.dart'
     as thermal;
+import 'package:thermal_printer_plus/thermal_printer.dart' as usb;
 
 /// A paired Bluetooth printer, as reported by the OS.
 class PrinterDevice {
@@ -12,6 +13,24 @@ class PrinterDevice {
 
   final String name;
   final String address;
+}
+
+/// A USB-attached printer, as reported by the OS. Wired connections use
+/// `thermal_printer_plus` (a separate plugin from the Bluetooth path above —
+/// `thermal_printer_flutter`'s own USB support is a no-op stub on Android),
+/// since it has a real Android USB Host implementation.
+class UsbPrinterDevice {
+  const UsbPrinterDevice({
+    required this.name,
+    required this.vendorId,
+    required this.productId,
+    required this.manufacturer,
+  });
+
+  final String name;
+  final String vendorId;
+  final String productId;
+  final String manufacturer;
 }
 
 /// Standard 203dpi thermal print-head dot widths for the two paper profiles
@@ -43,8 +62,9 @@ int _dotsForPaperWidth(int paperWidthMm) => paperWidthMm >= 80 ? 576 : 384;
 /// work that would visibly freeze the UI isolate on a full composed image.
 /// Only [Uint8List]s cross the isolate boundary.
 Uint8List _processForThermalPrint(
-    (Uint8List imageBytes, int dots, int contrastPercent) job) {
-  final (imageBytes, dots, contrastPercent) = job;
+    (Uint8List imageBytes, int dots, int contrastPercent, int brightnessPercent)
+        job) {
+  final (imageBytes, dots, contrastPercent, brightnessPercent) = job;
   final decoded = img.decodeImage(imageBytes);
   if (decoded == null) {
     throw StateError('Could not decode the composed print image.');
@@ -54,6 +74,13 @@ Uint8List _processForThermalPrint(
   if (contrastPercent != 100) {
     // package:image semantics: 100 = unchanged, <100 less, >100 more.
     image = img.contrast(image, contrast: contrastPercent.clamp(0, 200));
+  }
+  if (brightnessPercent != 100) {
+    // Lightening pushes more pixels above the ditherer's 128 threshold, so
+    // less ink gets laid down — the owner's Print brightness slider maps
+    // -50..50 to 50..150 here, the same convention as contrast above.
+    // package:image semantics: 1.0 unchanged, <1.0 darker, >1.0 lighter.
+    image = img.adjustColor(image, brightness: brightnessPercent / 100);
   }
   // Keep this identical to Manual Print Test: resize, then apply
   // Floyd-Steinberg directly.  The ditherer obtains luminance itself, so a
@@ -218,9 +245,18 @@ class BluetoothPrinterController extends ChangeNotifier {
   bool _busy = false;
   final _rasterPrinter = thermal.ThermalPrinterFlutter();
 
+  // Wired (USB) connection state. Non-null means the active connection is
+  // USB, not Bluetooth — set by [connectUsb], cleared by [disconnect].
+  usb.UsbPrinterConnector? _usbConnector;
+
   bool get isConnected => _connected;
   String? get connectedAddress => _connectedAddress;
   bool get isBusy => _busy;
+
+  /// True when the active connection (if any) is the wired USB path rather
+  /// than Bluetooth — callers that need to know the transport (e.g. Printer
+  /// Setup's status display) check this alongside [isConnected].
+  bool get isUsbConnected => _usbConnector != null;
 
   Future<bool> get bluetoothEnabled => PrintBluetoothThermal.bluetoothEnabled;
 
@@ -276,6 +312,50 @@ class BluetoothPrinterController extends ChangeNotifier {
           await PrintBluetoothThermal.connect(macPrinterAddress: address);
       _connected = connected;
       _connectedAddress = connected ? address : null;
+      _usbConnector = null;
+      return connected;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lists USB printers currently attached (and granted OS permission), via
+  /// `thermal_printer_plus` — `thermal_printer_flutter`'s own USB support is
+  /// a no-op stub on Android.
+  Future<List<UsbPrinterDevice>> usbPairedDevices() async {
+    final discovered = await usb.UsbPrinterConnector.discoverPrinters();
+    return discovered
+        .map((device) => UsbPrinterDevice(
+              name: device.detail.product.isNotEmpty
+                  ? device.detail.product
+                  : device.name,
+              vendorId: device.detail.vendorId,
+              productId: device.detail.productId,
+              manufacturer: device.detail.manufacturer,
+            ))
+        .toList();
+  }
+
+  Future<bool> connectUsb(UsbPrinterDevice device) async {
+    _busy = true;
+    notifyListeners();
+    try {
+      final connector = usb.UsbPrinterConnector.Android(
+        vendorId: device.vendorId,
+        productId: device.productId,
+      );
+      final connected = await connector.connect(usb.UsbPrinterInput(
+        vendorId: device.vendorId,
+        productId: device.productId,
+      ));
+      if (connected) {
+        // A USB connection replaces any active Bluetooth one.
+        await PrintBluetoothThermal.disconnect;
+        _connected = true;
+        _connectedAddress = '${device.vendorId}:${device.productId}';
+        _usbConnector = connector;
+      }
       return connected;
     } finally {
       _busy = false;
@@ -284,16 +364,21 @@ class BluetoothPrinterController extends ChangeNotifier {
   }
 
   Future<void> disconnect() async {
-    final address = _connectedAddress;
-    if (address != null) {
-      await _rasterPrinter.disconnect(
-        printer: thermal.Printer(
-          type: thermal.PrinterType.bluetooth,
-          bleAddress: address,
-        ),
-      );
+    if (_usbConnector != null) {
+      await _usbConnector!.disconnect();
+      _usbConnector = null;
+    } else {
+      final address = _connectedAddress;
+      if (address != null) {
+        await _rasterPrinter.disconnect(
+          printer: thermal.Printer(
+            type: thermal.PrinterType.bluetooth,
+            bleAddress: address,
+          ),
+        );
+      }
+      await PrintBluetoothThermal.disconnect;
     }
-    await PrintBluetoothThermal.disconnect;
     _connected = false;
     _connectedAddress = null;
     notifyListeners();
@@ -301,8 +386,12 @@ class BluetoothPrinterController extends ChangeNotifier {
 
   /// Re-checks the live OS connection state — the app may have lost the
   /// connection (printer powered off, out of range) without going through
-  /// `disconnect()`.
+  /// `disconnect()`. USB has no equivalent live query, so this trusts the
+  /// in-memory connector while one is held.
   Future<bool> refreshConnectionStatus() async {
+    if (_usbConnector != null) {
+      return _connected;
+    }
     _connected = await PrintBluetoothThermal.connectionStatus;
     if (!_connected) {
       _connectedAddress = null;
@@ -316,17 +405,19 @@ class BluetoothPrinterController extends ChangeNotifier {
   /// processed PNG — the *exact* image [printImage] will send. Callers show
   /// this to the user for confirmation before printing.
   ///
-  /// [contrastPercent] uses `package:image` semantics: 100 = unchanged,
-  /// above 100 boosts contrast (the owner's Contrast slider maps -50..50 →
-  /// 50..150).
+  /// [contrastPercent] and [brightnessPercent] use `package:image`
+  /// semantics: 100 = unchanged, above 100 boosts (the owner's Contrast/
+  /// Print brightness sliders each map -50..50 → 50..150).
   Future<Uint8List> prepareImageForPrint(
     Uint8List pngBytes, {
     required int paperWidthMm,
     int? dotWidthOverride,
     int contrastPercent = 100,
+    int brightnessPercent = 100,
   }) {
     final dots = dotWidthOverride ?? _dotsForPaperWidth(paperWidthMm);
-    return compute(_processForThermalPrint, (pngBytes, dots, contrastPercent));
+    return compute(_processForThermalPrint,
+        (pngBytes, dots, contrastPercent, brightnessPercent));
   }
 
   /// Sends [processedPngBytes] — the output of [prepareImageForPrint],
@@ -356,24 +447,38 @@ class BluetoothPrinterController extends ChangeNotifier {
           'The printer is not connected. Please reconnect it in Printer Setup and try again.');
     }
 
-    // Encode as hand-rolled ESC * bands (see [_encodeEscStarBands] for why
-    // not the library's GS v 0 raster path) on a background isolate.
     final image = img.decodePng(processedPngBytes);
     if (image == null) {
       throw StateError('Could not decode the processed print image.');
     }
-    // Every band has the same fixed size; recover it from the first band's
-    // own nL/nH header bytes rather than re-decoding the PNG.
     final profile = await CapabilityProfile.load();
     final generator = Generator(
       paperWidthMm >= 80 ? PaperSize.mm80 : PaperSize.mm58,
       profile,
     );
+    final jobBytes = [
+      ...generator.reset(),
+      ...generator.imageRaster(image),
+      ...generator.feed(3),
+      ...generator.cut(),
+    ];
 
-    // Each band is sent as its own write, with a short pause between bands
-    // so the head keeps up — dense image rows print slowly, and feeding
-    // data faster than the printer consumes it overflows its small buffer
-    // (the earlier page-long shear/garbage failures).
+    if (_usbConnector != null) {
+      // The wired connection's much higher throughput keeps the printer's
+      // tiny receive buffer fed continuously — unlike Bluetooth Classic,
+      // which can stall mid-image waiting for the buffer to drain and leave
+      // a visible line where the head stopped and restarted.
+      for (var copy = 1; copy <= copies; copy++) {
+        final sent = await _usbConnector!.send(jobBytes);
+        if (!sent) {
+          throw StateError(
+              'The printer did not acknowledge the USB write. Check the cable and try again.');
+        }
+        onCopyPrinted?.call(copy);
+      }
+      return;
+    }
+
     final target = thermal.Printer(
       type: thermal.PrinterType.bluetooth,
       name: 'Thermal printer',
@@ -384,19 +489,12 @@ class BluetoothPrinterController extends ChangeNotifier {
     if (!connected) {
       throw StateError('Could not connect to the printer for raster printing.');
     }
-
-    final imageBytes = generator.imageRaster(image);
     // `thermal_printer_flutter` repeats this complete payload in Dart and
-    // writes it to Bluetooth as one job.  Do not call printBytes once per
+    // writes it to Bluetooth as one job. Do not call printBytes once per
     // copy: an idle gap between separate jobs can cause the printer to stop
     // and resume, leaving a visible boundary on the next receipt.
     await _rasterPrinter.printBytes(
-      bytes: [
-        ...generator.reset(),
-        ...imageBytes,
-        ...generator.feed(3),
-        ...generator.cut(),
-      ],
+      bytes: jobBytes,
       printer: target,
       copies: copies,
     );
@@ -422,7 +520,7 @@ class BluetoothPrinterController extends ChangeNotifier {
     final dots = _dotsForPaperWidth(paperWidthMm);
     final processed = await compute(
       _processForThermalPrint,
-      (pngBytes, dots, 100),
+      (pngBytes, dots, 100, 100),
     );
     final bands = await compute(_encodeGsV0RasterBands, processed);
     final profile = await CapabilityProfile.load();
@@ -469,6 +567,14 @@ class BluetoothPrinterController extends ChangeNotifier {
       ...generator.cut(),
     ];
 
+    if (_usbConnector != null) {
+      final sent = await _usbConnector!.send(bytes);
+      if (!sent) {
+        throw StateError(
+            'The printer did not acknowledge the USB write. Check the cable and try again.');
+      }
+      return;
+    }
     await _writeChunked(bytes, errorContext: 'the test print');
   }
 

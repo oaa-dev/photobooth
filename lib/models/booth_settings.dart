@@ -48,8 +48,11 @@ class BoothSettings {
     this.cameraEffectsEnabled = true,
     this.sessionTimeoutEnabled = true,
     this.sessionTimeoutSeconds = 60,
+    this.printerConnectionType = 'bluetooth',
     this.printerAddress,
     this.printerName,
+    this.printerUsbVendorId,
+    this.printerUsbProductId,
     this.printerDotWidth,
     this.landingBackgroundPath,
     this.heroImagePath,
@@ -85,10 +88,20 @@ class BoothSettings {
   final bool sessionTimeoutEnabled;
   final int sessionTimeoutSeconds;
 
-  /// The paired thermal printer's MAC address, or null if none is paired
-  /// yet. Set by `PrinterSetupPage`.
+  /// Which transport the paired printer uses: 'bluetooth' or 'usb'. Set by
+  /// `PrinterSetupPage`.
+  final String printerConnectionType;
+
+  /// The paired Bluetooth printer's MAC address, or null if none is paired
+  /// yet (or the paired printer is USB — see [printerConnectionType]). Set
+  /// by `PrinterSetupPage`.
   final String? printerAddress;
   final String? printerName;
+
+  /// The paired USB printer's vendor/product IDs, or null if none is paired
+  /// (or the paired printer is Bluetooth). Set by `PrinterSetupPage`.
+  final String? printerUsbVendorId;
+  final String? printerUsbProductId;
 
   /// The printer's *actual* dot width in pixels, if it doesn't match the
   /// standard 384 (58mm) / 576 (80mm) assumption — printing a raster image
@@ -135,8 +148,11 @@ class BoothSettings {
     bool? cameraEffectsEnabled,
     bool? sessionTimeoutEnabled,
     int? sessionTimeoutSeconds,
+    String? printerConnectionType,
     String? printerAddress,
     String? printerName,
+    String? printerUsbVendorId,
+    String? printerUsbProductId,
     int? printerDotWidth,
     String? landingBackgroundPath,
     String? heroImagePath,
@@ -186,9 +202,18 @@ class BoothSettings {
             sessionTimeoutEnabled ?? this.sessionTimeoutEnabled,
         sessionTimeoutSeconds:
             sessionTimeoutSeconds ?? this.sessionTimeoutSeconds,
+        printerConnectionType: clearPrinter
+            ? 'bluetooth'
+            : (printerConnectionType ?? this.printerConnectionType),
         printerAddress:
             clearPrinter ? null : (printerAddress ?? this.printerAddress),
         printerName: clearPrinter ? null : (printerName ?? this.printerName),
+        printerUsbVendorId: clearPrinter
+            ? null
+            : (printerUsbVendorId ?? this.printerUsbVendorId),
+        printerUsbProductId: clearPrinter
+            ? null
+            : (printerUsbProductId ?? this.printerUsbProductId),
         printerDotWidth: clearPrinterDotWidth
             ? null
             : (printerDotWidth ?? this.printerDotWidth),
@@ -222,8 +247,13 @@ class BoothSettings {
         'cameraEffectsEnabled': cameraEffectsEnabled,
         'sessionTimeoutEnabled': sessionTimeoutEnabled,
         'sessionTimeoutSeconds': sessionTimeoutSeconds,
+        'printerConnectionType': printerConnectionType,
         if (printerAddress != null) 'printerAddress': printerAddress!,
         if (printerName != null) 'printerName': printerName!,
+        if (printerUsbVendorId != null)
+          'printerUsbVendorId': printerUsbVendorId!,
+        if (printerUsbProductId != null)
+          'printerUsbProductId': printerUsbProductId!,
         if (printerDotWidth != null) 'printerDotWidth': printerDotWidth!,
         if (landingBackgroundPath != null)
           'landingBackgroundPath': landingBackgroundPath!,
@@ -252,8 +282,12 @@ class BoothSettings {
         cameraEffectsEnabled: json['cameraEffectsEnabled'] as bool? ?? true,
         sessionTimeoutEnabled: json['sessionTimeoutEnabled'] as bool? ?? true,
         sessionTimeoutSeconds: json['sessionTimeoutSeconds'] as int? ?? 60,
+        printerConnectionType:
+            json['printerConnectionType'] as String? ?? 'bluetooth',
         printerAddress: json['printerAddress'] as String?,
         printerName: json['printerName'] as String?,
+        printerUsbVendorId: json['printerUsbVendorId'] as String?,
+        printerUsbProductId: json['printerUsbProductId'] as String?,
         printerDotWidth: json['printerDotWidth'] as int?,
         landingBackgroundPath: json['landingBackgroundPath'] as String?,
         heroImagePath: json['heroImagePath'] as String?,

@@ -7,6 +7,8 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:image/image.dart' as img;
 import 'package:thermal_printer_flutter/thermal_printer_flutter.dart'
     as thermal;
+import 'package:thermal_printer_plus/discovery.dart' as usb;
+import 'package:thermal_printer_plus/thermal_printer.dart' as usb;
 
 import '../printing/bluetooth_printer_controller.dart';
 import '../shared/app_theme.dart';
@@ -24,6 +26,12 @@ import '../shared/app_theme.dart';
 /// printer as a single `writeBytes` call, to test the printer with the
 /// fewest possible moving parts while debugging print-quality issues,
 /// independent of the guest flow's theme/copies/confirm-dialog machinery.
+///
+/// Also offers a wired USB connection (via `thermal_printer_plus`, a
+/// separate plugin with a real Android USB Host implementation —
+/// `thermal_printer_flutter`'s own USB path is a no-op stub on Android) as
+/// an alternative to Bluetooth, for isolating whether the mid-print pause/
+/// banding is specific to the Bluetooth Classic link.
 class PrintTestPage extends StatefulWidget {
   const PrintTestPage({required this.printer, super.key});
 
@@ -43,10 +51,19 @@ class _PrintTestPageState extends State<PrintTestPage> {
   String? _selectedImageName;
   final _alternativePrinter = thermal.ThermalPrinterFlutter();
 
+  // 'bluetooth' or 'usb'.
+  String _connectionMode = 'bluetooth';
+  List<usb.PrinterDiscovered<usb.UsbPrinterInfo>>? _usbDevices;
+  usb.UsbPrinterInfo? _connectedUsbDevice;
+  usb.UsbPrinterConnector? _usbConnector;
+  bool _usbBusy = false;
+
   // The booth and RP30SG installation use 80 mm paper. Keeping this aligned
   // with the production default avoids accidentally testing a 576-dot head
   // with the 58 mm / 384-dot format.
   int _paperWidthMm = 80;
+
+  String? _lastPrintInfo;
 
   @override
   void initState() {
@@ -85,6 +102,53 @@ class _PrintTestPageState extends State<PrintTestPage> {
     }
   }
 
+  Future<void> _loadUsbDevices() async {
+    setState(() {
+      _usbDevices = null;
+      _loadError = null;
+    });
+    try {
+      final devices = await usb.UsbPrinterConnector.discoverPrinters();
+      if (!mounted) return;
+      setState(() => _usbDevices = devices);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = error);
+    }
+  }
+
+  Future<void> _connectUsb(
+      usb.PrinterDiscovered<usb.UsbPrinterInfo> device) async {
+    setState(() {
+      _printError = null;
+      _usbBusy = true;
+    });
+    try {
+      final connector = usb.UsbPrinterConnector.Android(
+        vendorId: device.detail.vendorId,
+        productId: device.detail.productId,
+      );
+      final connected = await connector.connect(usb.UsbPrinterInput(
+        vendorId: device.detail.vendorId,
+        productId: device.detail.productId,
+      ));
+      if (!mounted) return;
+      if (!connected) {
+        setState(() => _printError =
+            'Could not connect to ${device.name} over USB. Check the cable and that the printer is powered on.');
+        return;
+      }
+      setState(() {
+        _usbConnector = connector;
+        _connectedUsbDevice = device.detail;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _printError = error);
+    } finally {
+      if (mounted) setState(() => _usbBusy = false);
+    }
+  }
+
   Future<void> _selectImage() async {
     setState(() => _printError = null);
     try {
@@ -109,6 +173,55 @@ class _PrintTestPageState extends State<PrintTestPage> {
   }
 
   Future<void> _print() async {
+    if (_connectionMode == 'bluetooth') {
+      await _printOverBluetooth();
+    } else {
+      await _printOverUsb();
+    }
+  }
+
+  /// Builds the shared processed/dithered image + ESC/POS bytes, common to
+  /// both connection modes.
+  Future<List<int>> _buildPrintBytes() async {
+    final imageBytes = _selectedImageBytes ??
+        (await rootBundle.load('assets/images/print_test.png'))
+            .buffer
+            .asUint8List();
+    // Share the exact production processing path. This makes the test page
+    // a real comparison for Theme Effects: same width, resize, and
+    // Floyd-Steinberg dither before the same ESC/POS raster command.
+    final processed = await widget.printer.prepareImageForPrint(
+      imageBytes,
+      paperWidthMm: _paperWidthMm,
+      dotWidthOverride: _paperWidthMm >= 80 ? 576 : 384,
+      contrastPercent: 100,
+    );
+    final dithered = img.decodePng(processed);
+    if (dithered == null) {
+      throw StateError('Could not process the test image.');
+    }
+    final profile = await CapabilityProfile.load();
+    final generator = Generator(
+      _paperWidthMm >= 80 ? PaperSize.mm80 : PaperSize.mm58,
+      profile,
+    );
+    final bytes = <int>[
+      ...generator.reset(),
+      ...generator.imageRaster(dithered),
+      // The cut command comes only after every raster row, so the printer
+      // completes the full image before separating the receipt.
+      ...generator.feed(3),
+      ...generator.cut(),
+    ];
+    if (mounted) {
+      setState(() => _lastPrintInfo =
+          'Sent ${(bytes.length / 1024).toStringAsFixed(1)} KB '
+          '(${dithered.width}×${dithered.height} px)');
+    }
+    return bytes;
+  }
+
+  Future<void> _printOverBluetooth() async {
     final address = _testPrinterAddress ?? widget.printer.connectedAddress;
     if (address == null) {
       setState(() => _printError = 'Not connected to a printer.');
@@ -133,40 +246,34 @@ class _PrintTestPageState extends State<PrintTestPage> {
         throw StateError('The alternate printer driver could not connect.');
       }
 
-      final imageBytes = _selectedImageBytes ??
-          (await rootBundle.load('assets/images/print_test.png'))
-              .buffer
-              .asUint8List();
-      // Share the exact production processing path. This makes the test page
-      // a real comparison for Theme Effects: same width, resize, and
-      // Floyd-Steinberg dither before the same ESC/POS raster command.
-      final processed = await widget.printer.prepareImageForPrint(
-        imageBytes,
-        paperWidthMm: _paperWidthMm,
-        dotWidthOverride: _paperWidthMm >= 80 ? 576 : 384,
-        contrastPercent: 100,
-      );
-      final dithered = img.decodePng(processed);
-      if (dithered == null) {
-        throw StateError('Could not process the test image.');
-      }
-      final profile = await CapabilityProfile.load();
-      final generator = Generator(
-        _paperWidthMm >= 80 ? PaperSize.mm80 : PaperSize.mm58,
-        profile,
-      );
-      final bytes = <int>[
-        ...generator.reset(),
-        ...generator.imageRaster(dithered),
-        // The cut command comes only after every raster row, so the printer
-        // completes the full image before separating the receipt.
-        ...generator.feed(3),
-        ...generator.cut(),
-      ];
+      final bytes = await _buildPrintBytes();
       await _alternativePrinter.printBytes(
         bytes: bytes,
         printer: target,
       );
+    } catch (error) {
+      if (mounted) setState(() => _printError = error);
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  Future<void> _printOverUsb() async {
+    final connector = _usbConnector;
+    if (connector == null) {
+      setState(() => _printError = 'Not connected to a USB printer.');
+      return;
+    }
+    setState(() {
+      _printing = true;
+      _printError = null;
+    });
+    try {
+      final bytes = await _buildPrintBytes();
+      final sent = await connector.send(bytes);
+      if (!sent) {
+        throw StateError('The printer did not acknowledge the USB write.');
+      }
     } catch (error) {
       if (mounted) setState(() => _printError = error);
     } finally {
@@ -180,8 +287,9 @@ class _PrintTestPageState extends State<PrintTestPage> {
           title: const Text('Manual print test'),
           actions: [
             IconButton(
-              tooltip: 'Refresh paired devices',
-              onPressed: _loadDevices,
+              tooltip: 'Refresh paired/attached devices',
+              onPressed:
+                  _connectionMode == 'bluetooth' ? _loadDevices : _loadUsbDevices,
               icon: const Icon(Icons.refresh_rounded),
             ),
           ],
@@ -194,66 +302,30 @@ class _PrintTestPageState extends State<PrintTestPage> {
               _Section(
                 title: 'Connection',
                 children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      widget.printer.isConnected
-                          ? Icons.print_rounded
-                          : Icons.print_disabled_rounded,
-                      color: widget.printer.isConnected
-                          ? AppColors.success
-                          : AppColors.secondaryGray,
-                    ),
-                    title: Text(widget.printer.isConnected
-                        ? 'Connected'
-                        : 'Not connected'),
-                    subtitle: widget.printer.connectedAddress == null
-                        ? null
-                        : Text(widget.printer.connectedAddress!),
-                    trailing: widget.printer.isConnected
-                        ? IntrinsicWidth(
-                            child: TextButton(
-                              onPressed: widget.printer.disconnect,
-                              child: const Text('DISCONNECT'),
-                            ),
-                          )
-                        : null,
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                          value: 'bluetooth',
+                          label: Text('Bluetooth'),
+                          icon: Icon(Icons.bluetooth_rounded)),
+                      ButtonSegment(
+                          value: 'usb',
+                          label: Text('USB'),
+                          icon: Icon(Icons.usb_rounded)),
+                    ],
+                    selected: {_connectionMode},
+                    onSelectionChanged: (selection) {
+                      setState(() => _connectionMode = selection.first);
+                      if (selection.first == 'usb' && _usbDevices == null) {
+                        _loadUsbDevices();
+                      }
+                    },
                   ),
-                  const SizedBox(height: 8),
-                  if (_loadError != null)
-                    Text('Could not list paired devices: $_loadError',
-                        style: const TextStyle(color: AppColors.error))
-                  else if (_devices == null)
-                    const Center(
-                        child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(),
-                    ))
-                  else if (_devices!.isEmpty)
-                    const Text(
-                        'No paired Bluetooth devices found. Pair the printer '
-                        'in your device\'s system Bluetooth settings first.')
+                  const SizedBox(height: 12),
+                  if (_connectionMode == 'bluetooth')
+                    ..._buildBluetoothConnectionSection()
                   else
-                    ..._devices!.map((device) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          leading: const Icon(Icons.bluetooth_rounded),
-                          title: Text(device.name),
-                          subtitle: Text(device.address),
-                          trailing: widget.printer.isConnected &&
-                                  widget.printer.connectedAddress ==
-                                      device.address
-                              ? const Icon(Icons.check_circle_rounded,
-                                  color: AppColors.success)
-                              : IntrinsicWidth(
-                                  child: TextButton(
-                                    onPressed: widget.printer.isBusy
-                                        ? null
-                                        : () => _connect(device),
-                                    child: const Text('CONNECT'),
-                                  ),
-                                ),
-                        )),
+                    ..._buildUsbConnectionSection(),
                 ],
               ),
               _Section(
@@ -324,6 +396,15 @@ class _PrintTestPageState extends State<PrintTestPage> {
                   ),
                 ],
               ),
+              if (_lastPrintInfo != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(_lastPrintInfo!,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: AppColors.secondaryGray)),
+                ),
               if (_printError != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -348,6 +429,119 @@ class _PrintTestPageState extends State<PrintTestPage> {
           ),
         ),
       );
+
+  List<Widget> _buildBluetoothConnectionSection() => [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            widget.printer.isConnected
+                ? Icons.print_rounded
+                : Icons.print_disabled_rounded,
+            color: widget.printer.isConnected
+                ? AppColors.success
+                : AppColors.secondaryGray,
+          ),
+          title:
+              Text(widget.printer.isConnected ? 'Connected' : 'Not connected'),
+          subtitle: widget.printer.connectedAddress == null
+              ? null
+              : Text(widget.printer.connectedAddress!),
+          trailing: widget.printer.isConnected
+              ? IntrinsicWidth(
+                  child: TextButton(
+                    onPressed: widget.printer.disconnect,
+                    child: const Text('DISCONNECT'),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(height: 8),
+        if (_loadError != null)
+          Text('Could not list paired devices: $_loadError',
+              style: const TextStyle(color: AppColors.error))
+        else if (_devices == null)
+          const Center(
+              child: Padding(
+            padding: EdgeInsets.all(16),
+            child: CircularProgressIndicator(),
+          ))
+        else if (_devices!.isEmpty)
+          const Text(
+              'No paired Bluetooth devices found. Pair the printer '
+              'in your device\'s system Bluetooth settings first.')
+        else
+          ..._devices!.map((device) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.bluetooth_rounded),
+                title: Text(device.name),
+                subtitle: Text(device.address),
+                trailing: widget.printer.isConnected &&
+                        widget.printer.connectedAddress == device.address
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.success)
+                    : IntrinsicWidth(
+                        child: TextButton(
+                          onPressed: widget.printer.isBusy
+                              ? null
+                              : () => _connect(device),
+                          child: const Text('CONNECT'),
+                        ),
+                      ),
+              )),
+      ];
+
+  List<Widget> _buildUsbConnectionSection() => [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            _usbConnector != null ? Icons.print_rounded : Icons.usb_off_rounded,
+            color: _usbConnector != null
+                ? AppColors.success
+                : AppColors.secondaryGray,
+          ),
+          title: Text(
+              _usbConnector != null ? 'Connected' : 'Not connected'),
+          subtitle: _connectedUsbDevice == null
+              ? null
+              : Text(_connectedUsbDevice!.product),
+        ),
+        const SizedBox(height: 8),
+        if (_loadError != null)
+          Text('Could not list USB devices: $_loadError',
+              style: const TextStyle(color: AppColors.error))
+        else if (_usbDevices == null)
+          const Center(
+              child: Padding(
+            padding: EdgeInsets.all(16),
+            child: CircularProgressIndicator(),
+          ))
+        else if (_usbDevices!.isEmpty)
+          const Text(
+              'No USB printer detected. Connect it with an OTG cable and '
+              'tap refresh above — the OS may show a one-time USB '
+              'permission prompt.')
+        else
+          ..._usbDevices!.map((device) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.usb_rounded),
+                title: Text(device.name),
+                subtitle: Text(
+                    '${device.detail.manufacturer} · ${device.detail.vendorId}:${device.detail.productId}'),
+                trailing: _connectedUsbDevice?.deviceId ==
+                        device.detail.deviceId
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.success)
+                    : IntrinsicWidth(
+                        child: TextButton(
+                          onPressed:
+                              _usbBusy ? null : () => _connectUsb(device),
+                          child: const Text('CONNECT'),
+                        ),
+                      ),
+              )),
+      ];
 }
 
 class _Section extends StatelessWidget {
